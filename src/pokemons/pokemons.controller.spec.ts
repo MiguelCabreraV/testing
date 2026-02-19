@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PokemonsController } from './pokemons.controller';
 import { PokemonsService } from './pokemons.service';
 import { PaginationDto } from 'src/shared/dtos/pagination.dto';
+import { CreatePokemonDto } from '../dto/create-pokemon.dto';
 import { Pokemon } from './entities/pokemon.entity';
 
 const mockPokemons: Pokemon[] = [
@@ -53,6 +54,16 @@ describe('PokemonsController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('should have called the service to create a pokemon', async () => {
+    jest
+    .spyOn(service, 'create')
+    .mockImplementation(() => Promise.resolve(mockPokemons[0]))
+
+    const result = await controller.create()
+
+    expect(service.create).toHaveBeenCalled();
   });
 
   it('should have called the service with the correct parameters', async () => {

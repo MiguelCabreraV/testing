@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreatePokemonDto } from './dto/create-pokemon.dto';
 import { UpdatePokemonDto } from './dto/update-pokemon.dto';
 import { PaginationDto } from 'src/shared/dtos/pagination.dto';
@@ -9,8 +13,24 @@ import { PokeapiPokemonResponse } from './interfaces/pokeapi-pokemon.response';
 @Injectable()
 export class PokemonsService {
   paginatedPokemonsCache = new Map<string, Pokemon[]>();
+  pokemosCache = new Map<number, Pokemon>();
 
-  create(createPokemonDto: CreatePokemonDto) {
+  async create(createPokemonDto: CreatePokemonDto) {
+    const pokemon: Pokemon = {
+      ...createPokemonDto,
+      id: new Date().getTime(),
+      hp: createPokemonDto.hp ?? 0,
+      sprites: createPokemonDto.sprites ?? [],
+    };
+
+    this.pokemosCache.forEach((storedPokemon) => {
+      if (pokemon.name === storedPokemon.name) {
+        throw new BadRequestException(
+          `Pokemon with name ${pokemon.name} already exists`,
+        );
+      }
+    });
+    this.pokemosCache.set(pokemon.id, pokemon);
     return Promise.resolve(`This action adds ${createPokemonDto.name}`);
   }
 
@@ -36,17 +56,30 @@ export class PokemonsService {
     return pokemons;
   }
 
-  findOne(id: number) {
-    return this.getPokemonInformation(id);
+  async findOne(id: number) {
+    if (this.pokemosCache.has(id)) {
+      return this.pokemosCache.get(id)!;
+    }
+    const pokemon = await this.getPokemonInformation(id);
+    this.pokemosCache.set(id, pokemon);
+    return pokemon;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  update(id: number, updatePokemonDto: UpdatePokemonDto) {
-    return Promise.resolve(`This action updates a #${id} pokemon`);
+  async update(id: number, updatePokemonDto: UpdatePokemonDto) {
+    const pokemon = await this.findOne(id);
+
+    const updatedPokemon = {
+      ...pokemon,
+      ...updatePokemonDto,
+    };
+    this.pokemosCache.set(id, updatedPokemon);
+    return Promise.resolve(updatedPokemon);
   }
 
-  remove(id: number) {
-    return Promise.resolve(`This action removes a #${id} pokemon`);
+  async remove(id: number) {
+    const pokemon = await this.findOne(id);
+    this.pokemosCache.delete(id);
+    return Promise.resolve(`Pokemon ${pokemon.name} removed`);
   }
 
   private async getPokemonInformation(id: number): Promise<Pokemon> {

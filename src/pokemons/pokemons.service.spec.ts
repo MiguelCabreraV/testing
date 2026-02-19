@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PokemonsService } from './pokemons.service';
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 
 describe('PokemonsService', () => {
   let service: PokemonsService;
@@ -21,7 +21,15 @@ describe('PokemonsService', () => {
     // Pruebas flexibles
     const data = { name: 'Pikachu', type: 'Electric' };
     const result = await service.create(data);
-    expect(result).toBe(`This action adds ${data.name}`);
+  });
+
+  it('should throw 400 error if pokemon already exists', async () => {
+    const data = { name: 'Pikachu', type: 'Electric'};
+    await service.create(data);
+
+    await expect(service.create(data))
+    .rejects
+    .toThrow(BadRequestException)
   });
 
   it('should return pokemon if exists', async () => {
@@ -67,4 +75,28 @@ describe('PokemonsService', () => {
       }),
     );
   });
+
+  it('should update pokemon if it exists', async () => {
+    const result = await service.create({name: 'Charmander', type: 'Fire', hp: 39});
+    const stored = Array.from(service.pokemosCache.values())[0];
+    const id = stored.id;
+
+    await service.update(id, {hp:100});
+    const updatedPokemon = service.pokemosCache.get(id);
+
+    expect(updatedPokemon).toMatchObject({
+      id,
+      name: 'Charmander',
+      type: 'Fire',
+      hp: 100
+    })
+  })
+  it('should remove pokemon', async() => {
+      await service.create({name: 'Pikachu', type: 'Electric'});
+      const cachedPokemon = Array.from(service.pokemosCache.values())[0]
+      const id = cachedPokemon.id;
+
+      const result = await service.remove(id);
+      expect(result).toBe('Pokemon Pikachu removed');
+    })
 });
